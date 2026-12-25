@@ -69,6 +69,10 @@ class DebugMenuSubState extends MusicBeatSubState
     #if sys
     createItem("OPEN CRASH LOG FOLDER", openLogFolder);
     #end
+    #if mobile
+    addBackButton(FlxG.width - 230, FlxG.height - 200, 0xFFFFFFFF, exitDebugMenu, 1.0);
+    #end
+
     onMenuChange(items.members[0]);
     FlxG.camera.focusOn(new FlxPoint(camFocusPoint.x, camFocusPoint.y + 500));
 
