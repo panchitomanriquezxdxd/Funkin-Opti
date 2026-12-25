@@ -130,6 +130,10 @@ class FunkinCamera extends FlxCamera
   override function drawPixels(?frame:FlxFrame, ?pixels:BitmapData, matrix:FlxMatrix, ?transform:ColorTransform, ?blend:BlendMode, ?smoothing:Bool = false,
       ?shader:FlxShader):Void
   {
+    // Graphics options.
+    if (!funkin.Preferences.antialiasing) smoothing = false;
+    if (!funkin.Preferences.shaders) shader = null;
+
     var shouldUseShader:Bool = (!hasKhronosExtension && KHR_BLEND_MODES.contains(blend)) || SHADER_REQUIRED_BLEND_MODES.contains(blend);
 
     // Fallback to the shader implementation if the device doesn't support `KHR_blend_equation_advanced`, or if
@@ -278,6 +282,12 @@ class FunkinCamera extends FlxCamera
       && KHR_BLEND_MODES.contains(blend)) return getNewDrawTrianglesItem(graphic, smoothing, isColored, blend, hasColorOffsets, shader);
 
     return super.startTrianglesBatch(graphic, smoothing, isColored, blend, hasColorOffsets, shader);
+  }
+
+  override function update(elapsed:Float):Void
+  {
+    filtersEnabled = funkin.Preferences.shaders;
+    super.update(elapsed);
   }
 
   override function destroy():Void

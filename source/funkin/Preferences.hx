@@ -532,8 +532,38 @@ class Preferences
   /**
    * Loads the user's preferences from the save data and apply them.
    */
+  /**
+   * If disabled, sprites are drawn without smoothing.
+   * Cached here because it is read on every draw call.
+   * @default `true`
+   */
+  public static var antialiasing(default, set):Bool = true;
+
+  static function set_antialiasing(value:Bool):Bool
+  {
+    Save.instance.options.antialiasing = value;
+    Save.system.flush();
+    return antialiasing = value;
+  }
+
+  /**
+   * If disabled, sprite shaders and camera filters are not used.
+   * @default `true`
+   */
+  public static var shaders(default, set):Bool = true;
+
+  static function set_shaders(value:Bool):Bool
+  {
+    Save.instance.options.shaders = value;
+    Save.system.flush();
+    return shaders = value;
+  }
+
   public static function init():Void
   {
+    @:bypassAccessor antialiasing = Save.instance.options.antialiasing ?? true;
+    @:bypassAccessor shaders = Save.instance.options.shaders ?? true;
+
     // Apply the autoPause setting (enables automatic pausing on focus lost).
     FlxG.autoPause = Preferences.autoPause;
 
