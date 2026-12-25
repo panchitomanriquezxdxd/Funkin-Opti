@@ -112,19 +112,26 @@ jobs:
         with:
           haxe-version: ${{ env.HAXE_VERSION }}
 
+      # The stock haxelib can't check out some of the commits pinned in hmm.json (hxcpp fails with
+      # "unable to read tree"), so use Funkin's patched haxelib and hmm, as the upstream CI does.
       - name: Install HMM
         shell: bash
-        run: haxelib install hmm --quiet
+        run: |
+          haxelib --never --global install haxelib 4.1.0
+          haxelib --global set haxelib 4.1.0
+          haxelib --never --global git haxelib https://github.com/FunkinCrew/haxelib.git funkin-patches --skip-dependencies
+          haxelib --never --global git hmm https://github.com/FunkinCrew/hmm funkin-patches
 
       # Downloads from haxelib/GitHub sometimes fail for a moment (SSL errors, half-cloned repos): try a few times.
       - name: Install dependencies
         shell: bash
         run: |
+          git config --global advice.detachedHead false
           for attempt in 1 2 3; do
-            if haxelib run hmm install; then exit 0; fi
-            echo "::warning::haxelib install failed (attempt $attempt of 3), retrying..."
-            # A half-made local repository hides the global hmm, so start the next attempt clean.
             rm -rf .haxelib
+            haxelib --never newrepo
+            if haxelib --global run hmm install -q; then exit 0; fi
+            echo "::warning::haxelib install failed (attempt $attempt of 3), retrying..."
             sleep $((attempt * 20))
           done
           exit 1
@@ -285,19 +292,26 @@ jobs:
         with:
           haxe-version: ${{ env.HAXE_VERSION }}
 
+      # The stock haxelib can't check out some of the commits pinned in hmm.json (hxcpp fails with
+      # "unable to read tree"), so use Funkin's patched haxelib and hmm, as the upstream CI does.
       - name: Install HMM
         shell: bash
-        run: haxelib install hmm --quiet
+        run: |
+          haxelib --never --global install haxelib 4.1.0
+          haxelib --global set haxelib 4.1.0
+          haxelib --never --global git haxelib https://github.com/FunkinCrew/haxelib.git funkin-patches --skip-dependencies
+          haxelib --never --global git hmm https://github.com/FunkinCrew/hmm funkin-patches
 
       # Downloads from haxelib/GitHub sometimes fail for a moment (SSL errors, half-cloned repos): try a few times.
       - name: Install dependencies
         shell: bash
         run: |
+          git config --global advice.detachedHead false
           for attempt in 1 2 3; do
-            if haxelib run hmm install; then exit 0; fi
-            echo "::warning::haxelib install failed (attempt $attempt of 3), retrying..."
-            # A half-made local repository hides the global hmm, so start the next attempt clean.
             rm -rf .haxelib
+            haxelib --never newrepo
+            if haxelib --global run hmm install -q; then exit 0; fi
+            echo "::warning::haxelib install failed (attempt $attempt of 3), retrying..."
             sleep $((attempt * 20))
           done
           exit 1
