@@ -1155,15 +1155,13 @@ typedef SaveDataOptions =
    * If disabled, sprites are drawn without smoothing.
    * @default `true`
    */
-  @:optional
-  var antialiasing:Bool;
+  var ?antialiasing:Bool;
 
   /**
    * If disabled, sprite shaders and camera filters are not used.
    * @default `true`
    */
-  @:optional
-  var shaders:Bool;
+  var ?shaders:Bool;
 
   /**
    * If enabled, haptic feedback will be enabled.

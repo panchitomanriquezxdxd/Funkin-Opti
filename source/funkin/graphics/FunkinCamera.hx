@@ -284,10 +284,12 @@ class FunkinCamera extends FlxCamera
     return super.startTrianglesBatch(graphic, smoothing, isColored, blend, hasColorOffsets, shader);
   }
 
-  override function update(elapsed:Float):Void
+  override function render():Void
   {
-    filtersEnabled = funkin.Preferences.shaders;
-    super.update(elapsed);
+    super.render();
+
+    // Hide camera filters without changing `filtersEnabled`, which menus manage themselves.
+    if (!funkin.Preferences.shaders) flashSprite.filters = null;
   }
 
   override function destroy():Void

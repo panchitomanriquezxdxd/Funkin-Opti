@@ -66,7 +66,8 @@ class DebugMenuSubState extends MusicBeatSubState
     #if FEATURE_RESULTS_DEBUG
     createItem("RESULTS SCREEN DEBUG", openTestResultsScreen);
     #end
-    #if sys
+    // Mobile has no way to open a folder from here.
+    #if (sys && !mobile)
     createItem("OPEN CRASH LOG FOLDER", openLogFolder);
     #end
     #if mobile
