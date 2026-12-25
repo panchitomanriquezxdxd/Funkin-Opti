@@ -26,4 +26,4 @@ La Mali-450 no suele admitir texturas mayores de 4096 px. Estas probablemente no
 
 ## Editores en móvil
 
-En el menú principal, toca `EDITORS`. Necesitan pantalla táctil o mouse; los atajos requieren teclado.
+Entra a `OPTIONS` y elige `OPEN DEBUG MENU`. Necesitan pantalla táctil o mouse; los atajos requieren teclado.

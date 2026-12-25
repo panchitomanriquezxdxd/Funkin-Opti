@@ -88,10 +88,6 @@ class MainMenuState extends MusicBeatState
     FlxG.keys.enabled = true;
   }
 
-  #if (mobile && FEATURE_DEBUG_MENU)
-  var editorsButton:Null<flixel.text.FlxText>;
-  #end
-
   override function create():Void
   {
     #if FEATURE_DISCORD_RPC
@@ -285,13 +281,6 @@ class MainMenuState extends MusicBeatState
     });
 
     // FlxG.camera.setScrollBounds(bg.x, bg.x + bg.width, bg.y, bg.y + bg.height * 1.2);
-
-    #if (mobile && FEATURE_DEBUG_MENU)
-    editorsButton = new flixel.text.FlxText(30, 30, 0, 'EDITORS', 40);
-    editorsButton.setBorderStyle(OUTLINE, FlxColor.BLACK, 3);
-    editorsButton.scrollFactor.set(0, 0);
-    add(editorsButton);
-    #end
 
     #if mobile
     gyroPan = new FlxPoint();
@@ -517,12 +506,7 @@ class MainMenuState extends MusicBeatState
     #if FEATURE_DEBUG_MENU
     // Open the debug menu, defaults to ` / ~
     // This includes stuff like the Chart Editor, so it should be present on all builds.
-    var openDebugMenu:Bool = controls.DEBUG_MENU;
-    #if mobile
-    // OpenFL reports the primary touch as a mouse click, so this covers touch and mouse.
-    if (FlxG.mouse.justPressed && editorsButton != null && FlxG.mouse.overlaps(editorsButton)) openDebugMenu = true;
-    #end
-    if (openDebugMenu)
+    if (controls.DEBUG_MENU)
     {
       persistentUpdate = false;
       uiStateMachine.transition(Interacting);

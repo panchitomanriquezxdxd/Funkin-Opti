@@ -20,6 +20,9 @@ import funkin.input.Controls;
 #if FEATURE_NEWGROUNDS
 import funkin.api.newgrounds.NewgroundsClient;
 #end
+#if FEATURE_DEBUG_MENU
+import funkin.ui.debug.DebugMenuSubState;
+#end
 #if mobile
 import funkin.util.TouchUtil;
 import funkin.mobile.ui.FunkinBackButton;
@@ -253,6 +256,10 @@ class OptionsMenu extends Page<OptionsMenuPageName>
     }
     #end
 
+    #if FEATURE_DEBUG_MENU
+    createItem('OPEN DEBUG MENU', openDebugMenu);
+    #end
+
     // Create an object for the camera to track.
     camFocusPoint = new FlxObject(0, 0, 140, 70);
     add(camFocusPoint);
@@ -272,6 +279,34 @@ class OptionsMenu extends Page<OptionsMenuPageName>
     FlxG.touches.swipeThreshold.y = 100;
     #end
   }
+
+  #if FEATURE_DEBUG_MENU
+  function openDebugMenu():Void
+  {
+    var state:OptionsState = OptionsState.instance;
+
+    // Stop the options menu from reading input while the debug menu is open.
+    state.persistentUpdate = false;
+    #if FEATURE_TOUCH_CONTROLS
+    if (backButton != null) backButton.visible = false;
+    #end
+
+    state.subStateClosed.addOnce(function(_)
+    {
+      state.persistentUpdate = true;
+      #if FEATURE_TOUCH_CONTROLS
+      if (backButton != null) backButton.visible = true;
+      #end
+
+      // The debug menu takes over the camera, so set it up again.
+      FlxG.camera.follow(camFocusPoint, null, 0.085);
+      FlxG.camera.deadzone.set(0, CAMERA_MARGIN / 2, FlxG.camera.width, FlxG.camera.height - CAMERA_MARGIN + 40);
+      FlxG.camera.minScrollY = -CAMERA_MARGIN / 2;
+    });
+
+    state.openSubState(new DebugMenuSubState());
+  }
+  #end
 
   public function addSaveDataOptionsItem(saveDataMenu:SaveDataMenu):Void
   {
