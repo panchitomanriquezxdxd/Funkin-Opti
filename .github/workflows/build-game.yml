@@ -47,10 +47,13 @@ jobs:
           submodules: false
           fetch-depth: 1
 
-      # Every submodule except `assets`, which is already provided by the repository.
-      - name: Fetch submodules (except assets)
+      # `assets` (optimized game assets) and `art` (icons, readme) are both needed by project.hxp.
+      - name: Fetch submodules
         shell: bash
-        run: git submodule update --init --recursive --depth 1 -- ':(exclude)assets'
+        run: |
+          git submodule update --init --recursive --depth 1
+          test -d assets/preload
+          test -f art/readme.txt
 
       - name: Setup Java
         uses: actions/setup-java@v5
@@ -282,10 +285,13 @@ jobs:
           submodules: false
           fetch-depth: 1
 
-      # Every submodule except `assets`, which is already provided by the repository.
-      - name: Fetch submodules (except assets)
+      # `assets` (optimized game assets) and `art` (icons, readme) are both needed by project.hxp.
+      - name: Fetch submodules
         shell: bash
-        run: git submodule update --init --recursive --depth 1 -- ':(exclude)assets'
+        run: |
+          git submodule update --init --recursive --depth 1
+          test -d assets/preload
+          test -f art/readme.txt
 
       - name: Setup Haxe
         uses: krdlab/setup-haxe@v2
