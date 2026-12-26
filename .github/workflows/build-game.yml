@@ -404,12 +404,13 @@ jobs:
           haxelib run lime rebuild cpp
           haxelib run lime rebuild ios
 
+      # AgeSignals is left out: it needs the iOS 26 SDK and an entitlement that an unsigned IPA can't have.
       - name: Build iOS
         timeout-minutes: 100
         shell: bash
         run: |
           set -o pipefail
-          haxelib run lime build ios -release -nosign -DGITHUB_BUILD 2>&1 | tee build.log
+          haxelib run lime build ios -release -nosign -DGITHUB_BUILD -DNO_FEATURE_MOBILE_AGESIGNALS 2>&1 | tee build.log
 
       - name: Upload build log
         if: failure()
