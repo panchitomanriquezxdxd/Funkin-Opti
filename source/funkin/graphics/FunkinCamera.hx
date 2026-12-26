@@ -289,7 +289,7 @@ class FunkinCamera extends FlxCamera
     super.render();
 
     // Hide camera filters without changing `filtersEnabled`, which menus manage themselves.
-    if (!funkin.Preferences.shaders) flashSprite.filters = null;
+    if (!funkin.Preferences.shaders) flashSprite.filters = [];
   }
 
   override function destroy():Void
