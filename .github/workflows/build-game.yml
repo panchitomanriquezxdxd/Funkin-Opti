@@ -317,8 +317,8 @@ jobs:
 
   linux:
     name: Linux
-    # An older Ubuntu, so the game also runs on distributions with an older glibc.
-    runs-on: ubuntu-22.04
+    # Ubuntu 22.04's GCC 11 can't compile Lime's OpenAL (C++20 ranges).
+    runs-on: ubuntu-24.04
     timeout-minutes: 120
 
     steps:
@@ -344,6 +344,7 @@ jobs:
         uses: ./.github/actions/setup-funkin
 
       - name: Rebuild Lime
+        timeout-minutes: 45
         shell: bash
         env:
           HXCPP_CXX_STANDARD: 20
