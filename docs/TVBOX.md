@@ -1,18 +1,20 @@
 # TV Box (RK3528) y editores en móvil
 
-**Estado: experimental, sin compilar ni probar en un dispositivo.**
+**Estado: experimental, sin probar en un dispositivo.**
 
-## Compilar para TV Box
+## APK para TV
 
-Después de seguir `COMPILING.md`:
+El workflow `Build` genera `Funkin-0.8.7-tv.apk`: usa texturas PNG, aparece en el inicio de Android TV con su banner,
+admite OpenGL ES 2.0, trae anti-aliasing y shaders desactivados (se pueden activar en Options) y el control remoto
+funciona como teclado: flechas, OK para aceptar y Atrás para volver.
+
+Para compilarlo a mano, después de seguir `COMPILING.md`:
 
 ```bash
 ./scripts/apply-tvbox-patch.sh
 haxelib run lime rebuild android
 haxelib run lime build android -release -DTV_BOX
 ```
-
-`-DTV_BOX` usa texturas PNG en vez de ASTC y muestra el juego en el launcher de Android TV.
 
 ## Límite conocido: texturas de más de 4096 px
 

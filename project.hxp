@@ -204,6 +204,25 @@ class Project extends HXProject
   static final EXCLUDE_ARMV7:FeatureFlag = "EXCLUDE_ARMV7";
 
   /**
+   * `-DEXCLUDE_ARM64`
+   * If this flag is enabled, arm64 won't be compiled when building android.
+   */
+  static final EXCLUDE_ARM64:FeatureFlag = "EXCLUDE_ARM64";
+
+  /**
+   * `-DEXCLUDE_X64`
+   * If this flag is enabled, x64 won't be compiled when building windows. Use it together with `-32`.
+   */
+  static final EXCLUDE_X64:FeatureFlag = "EXCLUDE_X64";
+
+  /**
+   * `-DLOW_END`
+   * Lighter default settings for weak devices: anti-aliasing and shaders off, 60 FPS.
+   * The player can still change them in Options. Enabled automatically by `TV_BOX`.
+   */
+  static final LOW_END:FeatureFlag = "LOW_END";
+
+  /**
    * `-DTV_BOX`
    * Android build for low-end TV boxes (e.g. RK3528, Mali-450): uses PNG textures
    * instead of ASTC and shows the game in the Android TV launcher.
@@ -698,6 +717,12 @@ class Project extends HXProject
         this.excludeArchitectures.push(Architecture.ARMV7);
       }
 
+      // Passing only `-armv7` or `-arm64` is not enough: Lime merges it with the default architectures.
+      if (EXCLUDE_ARM64.isEnabled(this))
+      {
+        this.excludeArchitectures.push(Architecture.ARM64);
+      }
+
       if (isRelease())
       {
         if (envConfig != null)
@@ -713,6 +738,12 @@ class Project extends HXProject
           config.set("android.gradle-project-directory", "bin-bundle");
         }
       }
+    }
+
+    // Same as above: `-32` on a 64-bit host would still build x64 without this.
+    if (isWindows() && EXCLUDE_X64.isEnabled(this))
+    {
+      this.excludeArchitectures.push(Architecture.X64);
     }
 
     if (isIOS())
@@ -832,7 +863,10 @@ class Project extends HXProject
     // Should be false unless explicitly requested.
     GITHUB_BUILD.apply(this, false);
     EXCLUDE_ARMV7.apply(this, false);
+    EXCLUDE_ARM64.apply(this, false);
+    EXCLUDE_X64.apply(this, false);
     TV_BOX.apply(this, false);
+    LOW_END.apply(this, TV_BOX.isEnabled(this));
 
     // Should be true unless explicitly requested.
     HARDCODED_CREDITS.apply(this, true);
@@ -1230,6 +1264,10 @@ class Project extends HXProject
 
     if (TV_BOX.isEnabled(this))
     {
+      // Home screen image on Android TV (templates/android/template/app/src/main/res).
+      config.set("android.application.android:banner", "@drawable/tv_banner");
+      config.set("android.application.android:isGame", "true");
+
       final tvFilter:Xml = Xml.createElement('intent-filter');
       final tvAction:Xml = Xml.createElement('action');
       tvAction.set('android:name', 'android.intent.action.MAIN');

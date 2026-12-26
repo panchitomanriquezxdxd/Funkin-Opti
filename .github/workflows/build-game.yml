@@ -24,9 +24,6 @@ concurrency:
   # A manual run is never cancelled by another one, only pushes replace each other.
   cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
 
-env:
-  HAXE_VERSION: 4.3.7
-
 jobs:
   android:
     name: Android (${{ matrix.name }})
@@ -36,9 +33,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Always the universal APK: one file with both ABIs (armeabi-v7a + arm64-v8a), installs on any ARM Android
-        # device. The single-architecture APKs are only built when asked for (`all_apks`).
-        include: ${{ fromJSON(github.event.inputs.all_apks == 'true' && '[{"name":"universal","arch_flags":"-armv7 -arm64"},{"name":"armeabi-v7a","arch_flags":"-armv7"},{"name":"arm64","arch_flags":"-arm64"}]' || '[{"name":"universal","arch_flags":"-armv7 -arm64"}]') }}
+        # Always the universal APK (armeabi-v7a + arm64-v8a, installs on any ARM Android device) and the TV one.
+        # The single-architecture APKs are only built when asked for (`all_apks`).
+        include: ${{ fromJSON(github.event.inputs.all_apks == 'true' && '[{"name":"universal","arch_flags":"-armv7 -arm64"},{"name":"tv","arch_flags":"-armv7 -arm64 -DTV_BOX"},{"name":"armeabi-v7a","arch_flags":"-armv7 -DEXCLUDE_ARM64"},{"name":"arm64","arch_flags":"-arm64 -DEXCLUDE_ARMV7"}]' || '[{"name":"universal","arch_flags":"-armv7 -arm64"},{"name":"tv","arch_flags":"-armv7 -arm64 -DTV_BOX"}]') }}
 
     steps:
       - name: Checkout
@@ -47,13 +44,8 @@ jobs:
           submodules: false
           fetch-depth: 1
 
-      # `assets` (optimized game assets) and `art` (icons, readme) are both needed by project.hxp.
-      - name: Fetch submodules
-        shell: bash
-        run: |
-          git submodule update --init --recursive --depth 1
-          test -d assets/preload
-          test -f art/readme.txt
+      - name: Setup Funkin
+        uses: ./.github/actions/setup-funkin
 
       - name: Setup Java
         uses: actions/setup-java@v5
@@ -110,51 +102,6 @@ jobs:
             libglu1-mesa-dev \
             pkg-config
 
-      - name: Setup Haxe
-        uses: krdlab/setup-haxe@v2
-        with:
-          haxe-version: ${{ env.HAXE_VERSION }}
-
-      # The stock haxelib can't check out some of the commits pinned in hmm.json (hxcpp fails with
-      # "unable to read tree"), so use Funkin's patched haxelib and hmm, as the upstream CI does.
-      - name: Install HMM
-        shell: bash
-        run: |
-          haxelib --never --global install haxelib 4.1.0
-          haxelib --global set haxelib 4.1.0
-          haxelib --never --global git haxelib https://github.com/FunkinCrew/haxelib.git funkin-patches --skip-dependencies
-          haxelib --never --global git hmm https://github.com/FunkinCrew/hmm funkin-patches
-
-      # Downloads from haxelib/GitHub sometimes fail for a moment (SSL errors, half-cloned repos): try a few times.
-      - name: Install dependencies
-        shell: bash
-        run: |
-          git config --global advice.detachedHead false
-          for attempt in 1 2 3; do
-            rm -rf .haxelib
-            haxelib --never newrepo
-            if haxelib --global run hmm install -q; then exit 0; fi
-            echo "::warning::haxelib install failed (attempt $attempt of 3), retrying..."
-            sleep $((attempt * 20))
-          done
-          exit 1
-
-      # hmm clones Lime without its submodules (SDL, OpenAL, dr_libs...), and `lime rebuild` fails
-      # with "dr_flac.h: No such file or directory" without them.
-      - name: Fetch Lime native submodules
-        shell: bash
-        run: |
-          LIME_PATH=$(haxelib libpath lime | tr -d '\n')
-          git -C "$LIME_PATH" submodule update --init --recursive --depth 1
-          test -f "$LIME_PATH/project/lib/dr_libs/dr_flac.h"
-
-      - name: Build hxcpp
-        shell: bash
-        run: |
-          HXCPP_PATH=$(haxelib libpath hxcpp | tr -d '\n')
-          cd "$HXCPP_PATH/tools/hxcpp"
-          haxe compile.hxml
-
       - name: Rebuild Lime
         shell: bash
         env:
@@ -170,6 +117,12 @@ jobs:
           $JAVA_HOME
           EOF
 
+      # TV boxes: OpenGL ES 2.0 fallback and remote control support.
+      - name: Patch Lime for TV
+        if: matrix.name == 'tv'
+        shell: bash
+        run: ./scripts/apply-tvbox-patch.sh
+
       - name: Rebuild Lime Android
         shell: bash
         env:
@@ -181,7 +134,16 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          haxelib run lime build android ${{ matrix.arch_flags }} -release -DGITHUB_BUILD 2>&1 | tee build.log
+          for attempt in 1 2 3; do
+            if haxelib run lime build android ${{ matrix.arch_flags }} -release -DGITHUB_BUILD 2>&1 | tee build.log; then
+              exit 0
+            fi
+            # Only retry when Maven/Gradle servers were the problem (e.g. "429 Too Many Requests").
+            grep -qE "status code (429|5[0-9][0-9])|Could not GET" build.log || exit 1
+            echo "::warning::Gradle download failed (attempt $attempt of 3), retrying..."
+            sleep $((attempt * 60))
+          done
+          exit 1
 
       - name: Upload build log
         if: failure()
@@ -228,7 +190,7 @@ jobs:
           READELF="$ANDROID_NDK_ROOT/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
 
           case "${{ matrix.name }}" in
-            universal)   want="arm64-v8a armeabi-v7a" ;;
+            universal|tv) want="arm64-v8a armeabi-v7a" ;;
             armeabi-v7a) want="armeabi-v7a" ;;
             arm64)       want="arm64-v8a" ;;
             *) echo "Unknown matrix entry"; exit 1 ;;
@@ -240,6 +202,13 @@ jobs:
           if [ "$have" != "$want_sorted" ]; then
             echo "::error::ABI mismatch in $APK"
             exit 1
+          fi
+
+          if [ "${{ matrix.name }}" = "tv" ]; then
+            if ! "$BUILD_TOOLS/aapt2" dump badging "$APK" | grep -q "leanback-launchable-activity"; then
+              echo "::error::The TV APK doesn't show up in the Android TV launcher"
+              exit 1
+            fi
           fi
 
           # Zip-level 16 KB alignment of the native libraries.
@@ -274,8 +243,82 @@ jobs:
           retention-days: 14
 
   windows:
-    name: Windows
+    name: Windows (${{ matrix.name }})
     runs-on: windows-2022
+    timeout-minutes: 120
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: x64
+            arch: x64
+            build_flags: ""
+          # For old or weak PCs: 32-bit, light default settings, no video cutscenes (libVLC has no 32-bit build here).
+          - name: x86-lowend
+            arch: x86
+            build_flags: "-32 -DEXCLUDE_X64 -DLOW_END -DNO_FEATURE_VIDEO_PLAYBACK"
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          submodules: false
+          fetch-depth: 1
+
+      - name: Setup Funkin
+        uses: ./.github/actions/setup-funkin
+
+      # The 64-bit ndll is always needed: Lime's build tools use it on this 64-bit machine.
+      - name: Rebuild Lime
+        shell: bash
+        env:
+          HXCPP_CXX_STANDARD: 20
+        run: |
+          haxelib run lime rebuild windows
+          if [ "${{ matrix.arch }}" = "x86" ]; then haxelib run lime rebuild windows -32; fi
+
+      - name: Build Windows
+        timeout-minutes: 75
+        shell: bash
+        run: |
+          set -o pipefail
+          haxelib run lime build windows ${{ matrix.build_flags }} -release -DGITHUB_BUILD 2>&1 | tee build.log
+
+      - name: Upload build log
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log-windows-${{ matrix.name }}
+          path: build.log
+          if-no-files-found: ignore
+
+      - name: Check Windows 7 compatibility
+        shell: bash
+        run: |
+          python -m pip install --quiet pefile
+          python scripts/check-win7.py export/release/windows/bin ${{ matrix.arch }}
+
+      - name: Package
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Compress-Archive -Path "export/release/windows/bin/*" -DestinationPath "dist/Funkin-0.8.7-windows-${{ matrix.name }}.zip" -CompressionLevel Optimal
+          Get-ChildItem dist
+
+      - name: Upload Windows
+        uses: actions/upload-artifact@v4
+        with:
+          name: Funkin-Windows-${{ matrix.name }}
+          path: dist/*.zip
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
+
+  linux:
+    name: Linux
+    # An older Ubuntu, so the game also runs on distributions with an older glibc.
+    runs-on: ubuntu-22.04
     timeout-minutes: 120
 
     steps:
@@ -285,100 +328,114 @@ jobs:
           submodules: false
           fetch-depth: 1
 
-      # `assets` (optimized game assets) and `art` (icons, readme) are both needed by project.hxp.
-      - name: Fetch submodules
+      - name: Install Linux dependencies
         shell: bash
         run: |
-          git submodule update --init --recursive --depth 1
-          test -d assets/preload
-          test -f art/readme.txt
+          sudo apt-get update
+          sudo apt-get install -y \
+            libvlc-dev libvlccore-dev \
+            libdbus-1-dev libasound2-dev libudev-dev libpipewire-0.3-dev libpulse-dev \
+            libxkbcommon-dev libwayland-dev libwayland-bin wayland-protocols libdecor-0-dev \
+            libx11-dev libxext-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev libxss-dev \
+            libxfixes-dev libxtst-dev libdrm-dev libgbm-dev libibus-1.0-dev \
+            libgl1-mesa-dev libglu1-mesa-dev libegl1-mesa-dev libgles2-mesa-dev pkg-config
 
-      - name: Setup Haxe
-        uses: krdlab/setup-haxe@v2
-        with:
-          haxe-version: ${{ env.HAXE_VERSION }}
-
-      # The stock haxelib can't check out some of the commits pinned in hmm.json (hxcpp fails with
-      # "unable to read tree"), so use Funkin's patched haxelib and hmm, as the upstream CI does.
-      - name: Install HMM
-        shell: bash
-        run: |
-          haxelib --never --global install haxelib 4.1.0
-          haxelib --global set haxelib 4.1.0
-          haxelib --never --global git haxelib https://github.com/FunkinCrew/haxelib.git funkin-patches --skip-dependencies
-          haxelib --never --global git hmm https://github.com/FunkinCrew/hmm funkin-patches
-
-      # Downloads from haxelib/GitHub sometimes fail for a moment (SSL errors, half-cloned repos): try a few times.
-      - name: Install dependencies
-        shell: bash
-        run: |
-          git config --global advice.detachedHead false
-          for attempt in 1 2 3; do
-            rm -rf .haxelib
-            haxelib --never newrepo
-            if haxelib --global run hmm install -q; then exit 0; fi
-            echo "::warning::haxelib install failed (attempt $attempt of 3), retrying..."
-            sleep $((attempt * 20))
-          done
-          exit 1
-
-      # hmm clones Lime without its submodules, `lime rebuild` needs them (SDL, OpenAL, dr_libs...).
-      - name: Fetch Lime native submodules
-        shell: bash
-        run: |
-          LIME_PATH=$(haxelib libpath lime | tr -d '\r\n')
-          git -C "$LIME_PATH" submodule update --init --recursive --depth 1
-          test -f "$LIME_PATH/project/lib/dr_libs/dr_flac.h"
-
-      - name: Build hxcpp
-        shell: bash
-        run: |
-          HXCPP_PATH=$(haxelib libpath hxcpp | tr -d '\r\n')
-          cd "$HXCPP_PATH/tools/hxcpp"
-          haxe compile.hxml
+      - name: Setup Funkin
+        uses: ./.github/actions/setup-funkin
 
       - name: Rebuild Lime
         shell: bash
         env:
           HXCPP_CXX_STANDARD: 20
-        run: haxelib run lime rebuild windows
+        run: haxelib run lime rebuild linux
 
-      - name: Build Windows
+      - name: Build Linux
         timeout-minutes: 75
         shell: bash
         run: |
           set -o pipefail
-          haxelib run lime build windows -release -DGITHUB_BUILD 2>&1 | tee build.log
+          haxelib run lime build linux -release -DGITHUB_BUILD 2>&1 | tee build.log
 
       - name: Upload build log
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: build-log-windows
+          name: build-log-linux
           path: build.log
           if-no-files-found: ignore
 
+      # tar keeps the executable permission, zip would lose it.
       - name: Package
-        shell: pwsh
+        shell: bash
         run: |
-          $bin = "export/release/windows/bin"
-          # The executable is named after EXECUTABLE_NAME in project.hxp, so look for it instead of hardcoding it.
-          $exe = Get-ChildItem -Path $bin -Filter *.exe -ErrorAction SilentlyContinue | Select-Object -First 1
-          if (-not $exe) {
-            Write-Error "No .exe found in $bin"
-            Get-ChildItem $bin -ErrorAction SilentlyContinue
-            exit 1
-          }
-          Write-Host "Packaging $($exe.Name)"
-          New-Item -ItemType Directory -Force dist | Out-Null
-          Compress-Archive -Path "$bin/*" -DestinationPath "dist/Funkin-0.8.7-windows-x64.zip" -CompressionLevel Optimal
-          Get-ChildItem dist
+          test -x export/release/linux/bin/Funkin
+          mkdir -p dist
+          tar -czf dist/Funkin-0.8.7-linux-x64.tar.gz -C export/release/linux/bin .
 
-      - name: Upload Windows
+      - name: Upload Linux
         uses: actions/upload-artifact@v4
         with:
-          name: Funkin-Windows
-          path: dist/*.zip
+          name: Funkin-Linux
+          path: dist/*.tar.gz
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
+
+  ios:
+    name: iOS (unsigned IPA)
+    runs-on: macos-15
+    timeout-minutes: 150
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          submodules: false
+          fetch-depth: 1
+
+      - name: Setup Funkin
+        uses: ./.github/actions/setup-funkin
+
+      - name: Rebuild Lime
+        shell: bash
+        env:
+          HXCPP_CXX_STANDARD: 20
+        run: |
+          haxelib run lime rebuild cpp
+          haxelib run lime rebuild ios
+
+      - name: Build iOS
+        timeout-minutes: 100
+        shell: bash
+        run: |
+          set -o pipefail
+          haxelib run lime build ios -release -nosign -DGITHUB_BUILD 2>&1 | tee build.log
+
+      - name: Upload build log
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log-ios
+          path: build.log
+          if-no-files-found: ignore
+
+      # The IPA is not signed: it has to be signed when installing it (AltStore, Sideloadly, TrollStore...).
+      - name: Package IPA
+        shell: bash
+        run: |
+          set -euo pipefail
+          APP=$(find export/release/ios -type d -name "*.app" -path "*Release-iphoneos*" | head -n 1)
+          if [ -z "$APP" ]; then echo "::error::No .app found"; exit 1; fi
+          mkdir -p dist/Payload
+          cp -R "$APP" dist/Payload/
+          (cd dist && zip -qry Funkin-0.8.7-ios-unsigned.ipa Payload && rm -rf Payload)
+          ls -lh dist
+
+      - name: Upload iOS
+        uses: actions/upload-artifact@v4
+        with:
+          name: Funkin-iOS
+          path: dist/*.ipa
           if-no-files-found: error
           compression-level: 0
           retention-days: 14
@@ -386,9 +443,9 @@ jobs:
   # Publishes the builds as a GitHub Release (marked as a pre-release) so they can be downloaded without logging in.
   release:
     name: Publish release
-    needs: [android, windows]
+    needs: [android, windows, linux, ios]
     # Publish what was built, even if one platform failed.
-    if: ${{ !cancelled() && (needs.android.result == 'success' || needs.windows.result == 'success') && github.event.inputs.publish_release != 'false' }}
+    if: ${{ !cancelled() && contains(needs.*.result, 'success') && github.event.inputs.publish_release != 'false' }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -418,6 +475,9 @@ jobs:
             --notes "Automatic build of \`${BRANCH}\` at ${GITHUB_SHA::7}.
 
           - **Android**: install \`Funkin-0.8.7-universal.apk\` on any ARM phone. The \`armeabi-v7a\` and \`arm64\` files are single-architecture versions.
-          - **Windows**: extract \`Funkin-0.8.7-windows-x64.zip\` and run \`Funkin087.exe\`.
+          - **Android TV / TV Box**: install \`Funkin-0.8.7-tv.apk\`.
+          - **Windows 7 or newer**: extract \`Funkin-0.8.7-windows-x64.zip\` (64-bit) or \`Funkin-0.8.7-windows-x86-lowend.zip\` (32-bit and weak PCs) and run \`Funkin.exe\`.
+          - **Linux**: install VLC (\`sudo apt install vlc\`), extract \`Funkin-0.8.7-linux-x64.tar.gz\` and run \`./Funkin\`.
+          - **iOS**: \`Funkin-0.8.7-ios-unsigned.ipa\` must be signed with AltStore, Sideloadly or similar (iOS 16 or newer).
 
           The APKs are signed with a throwaway CI key: uninstall a previous build signed with another key before installing."

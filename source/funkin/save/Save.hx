@@ -97,7 +97,7 @@ class Save implements ConsoleClass
       favoriteSongs: [],
       options: {
         // Reasonable defaults.
-        framerate: #if mobile refreshRate #else 60 #end,
+        framerate: #if (mobile && !LOW_END) refreshRate #else 60 #end,
         naughtyness: true,
         downscroll: false,
         flashingLights: true,

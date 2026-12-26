@@ -561,8 +561,8 @@ class Preferences
 
   public static function init():Void
   {
-    @:bypassAccessor antialiasing = Save.instance.options.antialiasing ?? true;
-    @:bypassAccessor shaders = Save.instance.options.shaders ?? true;
+    @:bypassAccessor antialiasing = Save.instance.options.antialiasing ?? #if LOW_END false #else true #end;
+    @:bypassAccessor shaders = Save.instance.options.shaders ?? #if LOW_END false #else true #end;
 
     // Apply the autoPause setting (enables automatic pausing on focus lost).
     FlxG.autoPause = Preferences.autoPause;
