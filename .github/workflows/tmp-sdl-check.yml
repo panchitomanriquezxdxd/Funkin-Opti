@@ -1,0 +1,37 @@
+name: tmp SDL API 26 check
+on:
+  push:
+    branches: [tmp-sdl-api26-check]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          set -uo pipefail
+          yes | "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --install "ndk;27.2.12479018" >/dev/null
+          BIN="$ANDROID_SDK_ROOT/ndk/27.2.12479018/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          git init -q lime && cd lime
+          git remote add origin https://github.com/FunkinCrew/lime
+          git fetch -q --depth 1 origin 268dacfb2609766e14bef9ea5b669e91501852d2
+          git checkout -q FETCH_HEAD
+          git submodule update -q --init --depth 1 project/lib/sdl project/lib/sdl_image
+          git apply "$GITHUB_WORKSPACE/patches/lime-android8-sdl.patch"
+          S=project/lib/sdl
+          cat > ../check.sh <<'SH'
+          for arch in aarch64-linux-android26 armv7a-linux-androideabi26; do
+            "$BIN/clang" --target=$arch -fsyntax-only -Iproject/lib/custom/sdl/include -I$S/include -I$S/src \
+              -DSDL_DISABLE_ALLOCA -DSDL_USE_BUILTIN_OPENGL_DEFINITIONS -Wno-deprecated-declarations "$1" 2>&1 | grep -E 'error:' | head -5
+          done
+          SH
+          export BIN S
+          files=$(grep -oE 'sdl/src/[^"]+\.c"[^>]*' project/lib/sdl-files.xml | grep -vE 'if="(windows|linux|apple|macos|mac|iphone|ios|emscripten)' | sed 's/".*//; s#^#project/lib/#')
+          echo "checking $(echo "$files" | wc -l) files"
+          echo "$files" | xargs -P 4 -I{} bash ../check.sh {} > ../errors.txt || true
+          echo "== implicit / undeclared functions"
+          grep -E 'undeclared' ../errors.txt | sort -u || true
+          echo "== other errors"
+          grep -vE 'undeclared' ../errors.txt | sort -u | head -60
