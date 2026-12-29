@@ -1,7 +1,20 @@
 diff --git a/project/lib/custom/sdl/include/SDL_build_config.h b/project/lib/custom/sdl/include/SDL_build_config.h
-index 9d7df13..61ee45a 100644
+index 9d7df13..8529b1f 100644
 --- a/project/lib/custom/sdl/include/SDL_build_config.h
 +++ b/project/lib/custom/sdl/include/SDL_build_config.h
+@@ -238,9 +238,9 @@
+  * @name Android API Level-Dependent Features
+  * @{
+  */
+-# if __ANDROID_API__ >= 24
+-#  define HAVE_ICONV 1      /**< Character set conversion (API 24+) */
+-#  define HAVE_ICONV_H 1    /**< iconv.h header (API 24+) */
++# if __ANDROID_API__ >= 28
++#  define HAVE_ICONV 1      /**< Character set conversion (API 28+) */
++#  define HAVE_ICONV_H 1    /**< iconv.h header (API 28+) */
+ # endif
+ 
+ # if __ANDROID_API__ >= 26
 @@ -676,6 +676,8 @@
   */
  #if defined(SDL_PLATFORM_WIN32)
