@@ -133,8 +133,12 @@ jobs:
           # Lime's include.xml uses <extension> as its root element, not <project>.
           sed -i 's#</extension>#\t<config:android minimum-sdk-version="26" />\n</extension>#' "$LIME_DIR/include.xml"
           grep -q 'minimum-sdk-version="26"' "$LIME_DIR/include.xml"
+          # SDL's process API uses posix_spawn (API 28+): use the stub on Android, as upstream SDL does.
+          git -C "$LIME_DIR" apply "$GITHUB_WORKSPACE/patches/lime-android8-sdl.patch"
 
       - name: Rebuild Lime Android
+        # hxcpp can hang after a compile error instead of exiting.
+        timeout-minutes: 30
         shell: bash
         env:
           HXCPP_CXX_STANDARD: 20

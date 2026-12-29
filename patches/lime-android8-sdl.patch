@@ -1,0 +1,13 @@
+diff --git a/project/lib/custom/sdl/include/SDL_build_config.h b/project/lib/custom/sdl/include/SDL_build_config.h
+index 9d7df13..61ee45a 100644
+--- a/project/lib/custom/sdl/include/SDL_build_config.h
++++ b/project/lib/custom/sdl/include/SDL_build_config.h
+@@ -676,6 +676,8 @@
+  */
+ #if defined(SDL_PLATFORM_WIN32)
+ # define SDL_PROCESS_WINDOWS 1   /**< Windows process management */
++#elif defined(SDL_PLATFORM_ANDROID)
++# define SDL_PROCESS_DUMMY 1     /**< posix_spawn needs API 28, we support API 26 */
+ #else
+ # define SDL_PROCESS_POSIX 1     /**< POSIX process management */
+ #endif
