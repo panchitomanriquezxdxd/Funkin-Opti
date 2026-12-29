@@ -319,13 +319,15 @@ class PauseSubState extends MusicBeatSubState
     // extension.admob.Admob.onEvent.remove(onBannerEvent);
     // #end
     super.destroy();
-    charterFadeTween.cancel();
+    // Null-safe: any of these may be missing (or already released) while leaving the song.
+    charterFadeTween?.cancel();
     charterFadeTween = null;
-    dataFadeTimer.cancel();
+    dataFadeTimer?.cancel();
     dataFadeTimer = null;
-    hapticTimer.cancel();
+    hapticTimer?.cancel();
     hapticTimer = null;
-    pauseMusic.stop();
+    pauseMusic?.stop();
+    pauseMusic = null;
     onPause = null;
   }
 
@@ -1198,7 +1200,7 @@ class PauseSubState extends MusicBeatSubState
   {
     state.allowInput = false;
 
-    PlayState.instance.deathCounter = 0;
+    if (PlayState.instance != null) PlayState.instance.deathCounter = 0;
 
     FlxTransitionableState.skipNextTransIn = true;
     FlxTransitionableState.skipNextTransOut = true;
@@ -1212,9 +1214,9 @@ class PauseSubState extends MusicBeatSubState
       PlayStatePlaylist.reset();
     }
 
-    var stickerPackId:Null<String> = PlayState.instance.currentChart.stickerPack;
+    var stickerPackId:Null<String> = PlayState.instance?.currentChart?.stickerPack;
 
-    if (stickerPackId == null)
+    if (stickerPackId == null && PlayState.instance?.currentChart != null)
     {
       var playerCharacterId = PlayerRegistry.instance.getCharacterOwnerId(PlayState.instance.currentChart.characters.player);
       var playerCharacter = PlayerRegistry.instance.fetchEntry(playerCharacterId ?? Constants.DEFAULT_CHARACTER);

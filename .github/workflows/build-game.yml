@@ -123,6 +123,16 @@ jobs:
         shell: bash
         run: ./scripts/apply-tvbox-patch.sh
 
+      # lime.ndll must target the same minimum as the game, or it won't load on Android 8.
+      # `lime rebuild` ignores project.hxp and would default to API 28.
+      - name: Set Lime minimum Android version
+        shell: bash
+        run: |
+          set -euo pipefail
+          LIME_DIR=$(haxelib libpath lime)
+          sed -i 's#</project>#\t<config:android minimum-sdk-version="26" />\n</project>#' "$LIME_DIR/include.xml"
+          grep -q 'minimum-sdk-version="26"' "$LIME_DIR/include.xml"
+
       - name: Rebuild Lime Android
         shell: bash
         env:
@@ -195,6 +205,12 @@ jobs:
             arm64)       want="arm64-v8a" ;;
             *) echo "Unknown matrix entry"; exit 1 ;;
           esac
+
+          badging=$("$BUILD_TOOLS/aapt" dump badging "$APK")
+          if ! grep -q "^sdkVersion:'26'" <<< "$badging"; then
+            echo "::error::The APK doesn't declare Android 8.0 (API 26) as its minimum"
+            exit 1
+          fi
 
           have=$(unzip -Z1 "$APK" | sed -n 's#^lib/\([^/]*\)/libApplicationMain\.so$#\1#p' | sort | xargs)
           want_sorted=$(echo "$want" | tr ' ' '\n' | sort | xargs)

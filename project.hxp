@@ -1189,6 +1189,10 @@ class Project extends HXProject
   {
     javaPaths.push(Path.join([SOURCE_DIR, 'funkin/external/android/java']));
 
+    // Support Android 8.0 (API 26) and newer. Lime defaults to 28 (Android 9).
+    // NOTE: CI must build Lime's own native library for the same level, see build-game.yml.
+    config.set('android.minimum-sdk-version', 26);
+
     // Custom android.application XML Children for the AndroidManifest
     final modsFolderProvider:Xml = Xml.createElement('provider');
     modsFolderProvider.set('android:authorities', '$PACKAGE_NAME.docprovider');
