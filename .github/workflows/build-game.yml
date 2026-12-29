@@ -130,7 +130,8 @@ jobs:
         run: |
           set -euo pipefail
           LIME_DIR=$(haxelib libpath lime)
-          sed -i 's#</project>#\t<config:android minimum-sdk-version="26" />\n</project>#' "$LIME_DIR/include.xml"
+          # Lime's include.xml uses <extension> as its root element, not <project>.
+          sed -i 's#</extension>#\t<config:android minimum-sdk-version="26" />\n</extension>#' "$LIME_DIR/include.xml"
           grep -q 'minimum-sdk-version="26"' "$LIME_DIR/include.xml"
 
       - name: Rebuild Lime Android
