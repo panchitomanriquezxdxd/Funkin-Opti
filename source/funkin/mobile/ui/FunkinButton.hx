@@ -8,7 +8,6 @@ import flixel.input.FlxInput;
 import flixel.input.IFlxInput;
 import flixel.input.touch.FlxTouch;
 import flixel.math.FlxPoint;
-import flixel.util.FlxDestroyUtil;
 import flixel.util.FlxSignal;
 import openfl.display.Graphics;
 import haxe.ds.Map;
@@ -150,7 +149,9 @@ class FunkinButton extends FunkinSprite implements IFlxInput
    */
   override public function destroy():Void
   {
-    deadZones = FlxDestroyUtil.destroyArray(deadZones);
+    // The dead zones belong to the state that added them (e.g. the pause button), so only drop the references.
+    // Destroying them here crashed the game when leaving a song.
+    deadZones = [];
     currentInput = null;
     input = null;
 
